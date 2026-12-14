@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<title>GrainScope — Check your maize</title>
+<style>
+  :root{
+    --ink:#0c1a14; --ink-2:#3d4d45; --muted:#6b7a72;
+    --bg:#f2f5f2; --card:#ffffff; --line:#e0e7e2;
+    --brand:#0f5132; --brand-2:#157a4b; --brand-soft:#e8f3ec;
+    --accent:#c2711c; --accent-soft:#fdf2e3;
+    --ok:#146c43; --ok-soft:#e6f4ec;
+    --warn:#8a5a00; --warn-soft:#fdf3dc;
+    --bad:#a3180f; --bad-soft:#fdecea;
+    --r:18px; --shadow:0 1px 2px rgba(12,26,20,.05), 0 8px 24px -12px rgba(12,26,20,.18);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); font-size:16px; line-height:1.55;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .screen{display:none}
+  .screen.active{display:block}
+
+  /* ---------------- login ---------------- */
+  #screen-login{min-height:100vh;display:none;
+    background:radial-gradient(120% 90% at 50% 0%, #14603c 0%, #0f3d2e 55%, #0a2a20 100%);}
+  #screen-login.active{display:flex;align-items:center;justify-content:center;padding:24px}
+  .login-card{width:100%;max-width:400px;background:var(--card);border-radius:22px;
+    padding:32px 26px 26px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5)}
+  .mark{width:54px;height:54px;border-radius:16px;background:var(--brand);color:#fff;
+    display:grid;place-items:center;font-size:24px;font-weight:700;margin-bottom:18px}
+  .login-card h1{font-size:25px;margin:0 0 4px;letter-spacing:-.02em;font-weight:700}
+  .login-card .tag{color:var(--muted);font-size:14px;margin:0 0 24px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:650;color:var(--ink-2);margin-bottom:6px}
+  input[type=text],input[type=tel],input[type=number],select{
+    width:100%;font:inherit;font-size:16px;padding:13px 14px;border:1.5px solid var(--line);
+    border-radius:13px;background:#fbfcfb;color:var(--ink);min-height:52px;transition:.12s}
+  input:focus,select:focus{outline:none;border-color:var(--brand-2);background:#fff;
+    box-shadow:0 0 0 4px rgba(21,122,75,.12)}
+  .btn{appearance:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    font:inherit;font-size:15px;font-weight:650;padding:13px 18px;border-radius:13px;cursor:pointer;
+    min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    transition:.12s;text-align:center}
+  .btn:hover:not(:disabled){border-color:#c3cec7;background:#fafcfb}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover:not(:disabled){background:#0c4329;border-color:#0c4329}
+  .btn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.accent:hover:not(:disabled){background:#a95f13;border-color:#a95f13}
+  .btn.ghost{background:transparent}
+  .btn.wide{width:100%}
+  .login-note{font-size:12.5px;color:var(--muted);margin-top:16px;text-align:center;line-height:1.5}
+
+  /* ---------------- app shell ---------------- */
+  .wrap{max-width:1040px;margin:0 auto;padding:0 16px 90px}
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(242,245,242,.92);
+    backdrop-filter:saturate(180%) blur(10px);border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:1040px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+  .logo{width:38px;height:38px;border-radius:11px;background:var(--brand);color:#fff;
+    display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+  .brandname{font-size:17px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+  .brandsub{font-size:11.5px;color:var(--muted)}
+  .spacer{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;
+    padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);
+    color:var(--muted);white-space:nowrap}
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:#c3cec7}
+  .chip.ready{color:var(--ok);border-color:#c4e3d1;background:var(--ok-soft)}
+  .chip.ready .dot{background:var(--ok)}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);
+    color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:14px;
+    border:1.5px solid #f0dcc0;flex:none}
+  .iconbtn{appearance:none;background:none;border:0;padding:8px;cursor:pointer;color:var(--muted);
+    border-radius:10px;display:grid;place-items:center}
+  .iconbtn:hover{background:#00000008;color:var(--ink)}
+
+  nav.tabs{display:flex;gap:6px;max-width:1040px;margin:0 auto;padding:12px 16px 0;
+    overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs button{appearance:none;border:1px solid transparent;background:transparent;
+    font:inherit;font-size:14.5px;font-weight:650;color:var(--muted);padding:10px 16px;
+    border-radius:99px;cursor:pointer;white-space:nowrap;min-height:44px;transition:.12s}
+  nav.tabs button:hover{color:var(--ink);background:#ffffff}
+  nav.tabs button[aria-selected="true"]{background:var(--brand);color:#fff;
+    box-shadow:0 6px 16px -8px rgba(15,81,50,.7)}
+
+  main{padding-top:18px}
+  .panel{display:none}
+  .panel.active{display:block;animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    padding:22px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:14px}
+  h2{font-size:17px;margin:0 0 5px;font-weight:700;letter-spacing:-.01em}
+  h3{font-size:11.5px;margin:0 0 10px;font-weight:700;text-transform:uppercase;
+     letter-spacing:.07em;color:var(--muted)}
+  p.lead{color:var(--muted);margin:0 0 16px;font-size:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .row.stack > .btn{flex:1 1 190px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+  @media (max-width:800px){.grid2{grid-template-columns:1fr}}
+
+  .drop{border:2px dashed #cfd9d2;border-radius:15px;padding:30px 18px;text-align:center;
+    cursor:pointer;transition:.15s;background:#fafcfb}
+  .drop:hover,.drop.over{border-color:var(--brand-2);background:var(--brand-soft)}
+  .drop .big{font-size:15.5px;font-weight:650;margin-bottom:3px}
+  .drop .small{font-size:13px;color:var(--muted)}
+  .drop svg{opacity:.45;margin-bottom:8px;color:var(--brand)}
+
+  #preview{width:100%;border-radius:14px;border:1px solid var(--line);
+    background:#0b0b0b;display:block;max-height:420px;object-fit:contain}
+  .empty-state{border-radius:14px;border:1.5px dashed var(--line);display:grid;
+    place-items:center;color:var(--muted);font-size:14px;background:#fafcfb;
+    text-align:center;padding:38px 18px;min-height:160px;line-height:1.6}
+
+  .verdict{border-radius:16px;padding:22px;margin-bottom:16px;border:1px solid;position:relative}
+  .verdict .num{font-size:48px;font-weight:750;letter-spacing:-.035em;line-height:1;
+    font-variant-numeric:tabular-nums}
+  .verdict .word{font-size:18px;font-weight:750;margin-top:12px;letter-spacing:.02em}
+  .verdict .say{font-size:13.5px;margin-top:6px;opacity:.88;line-height:1.45}
+  .verdict.low{background:var(--ok-soft);border-color:#bfe3cd;color:var(--ok)}
+  .verdict.mid{background:var(--warn-soft);border-color:#efdcae;color:var(--warn)}
+  .verdict.high{background:var(--bad-soft);border-color:#f4cbc7;color:var(--bad)}
+
+  dl.meta{margin:0;display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:14px}
+  dl.meta dt{color:var(--muted)}
+  dl.meta dd{margin:0;font-variant-numeric:tabular-nums;font-weight:550}
+  .note{font-size:12.5px;color:var(--muted);margin-top:16px;padding-top:14px;
+    border-top:1px solid var(--line);line-height:1.55}
+  .status{font-size:13.5px;color:var(--muted);margin-top:10px;min-height:20px;
+    font-variant-numeric:tabular-nums;line-height:1.5}
+  .progress{height:8px;border-radius:99px;background:#e7ece8;overflow:hidden;margin-top:14px}
+  .progress > i{display:block;height:100%;width:0;background:var(--brand-2);transition:width .18s}
+
+  .banner{border-radius:13px;padding:14px 16px;font-size:13.5px;margin-bottom:16px;
+    border:1px solid;display:none;line-height:1.55}
+  .banner.show{display:block}
+  .banner.err{background:var(--bad-soft);border-color:#f4cbc7;color:#7d1a13}
+  .banner.info{background:#eaf2fb;border-color:#cfe0f3;color:#174a7a}
+  .banner.ok{background:var(--ok-soft);border-color:#bfe3cd;color:#0f5132}
+
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+     font-weight:700;border-bottom:1.5px solid var(--line)}
+  tbody tr:last-child td{border-bottom:0}
+  tfoot td{font-weight:750;border-top:2px solid var(--ink);border-bottom:0}
+
+  .pill{display:inline-block;font-size:11.5px;padding:3px 9px;border-radius:99px;
+    background:var(--brand-soft);color:var(--brand);font-weight:700;border:1px solid #cfe3d8;
+    margin:2px 4px 2px 0;font-variant-numeric:tabular-nums}
+  .pill.neutral{background:#f1f4f2;color:var(--muted);border-color:var(--line)}
+
+  .samples{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .samples button{padding:0;border:2px solid transparent;border-radius:11px;background:none;
+    cursor:pointer;line-height:0;transition:.12s}
+  .samples button:hover{border-color:var(--brand-2);transform:translateY(-1px)}
+  .samples img{width:64px;height:64px;object-fit:cover;border-radius:9px;display:block}
+
+  .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:13px}
+  .rates{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+
+  .bill{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px}
+  .bill-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+    margin-bottom:18px;padding-bottom:14px;border-bottom:1.5px solid var(--line)}
+  .bill-head h4{margin:0;font-size:16px;font-weight:750}
+  .bill-head .who{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .bill .total{font-size:27px;font-weight:750;letter-spacing:-.02em;margin-top:16px}
+  .bill .words{font-size:12.5px;color:var(--muted);margin-top:4px;font-style:italic}
+
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+    background:#eef2ef;padding:1.5px 5px;border-radius:4px}
+  textarea{font-family:ui-monospace,Menlo,Consolas,monospace}
+  footer{text-align:center;font-size:11.5px;color:var(--muted);margin-top:34px;
+    font-variant-numeric:tabular-nums}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  @media (max-width:520px){
+    .rates{grid-template-columns:1fr}
+    .wrap{padding:0 12px 80px}
+    .card{padding:18px}
+    .verdict .num{font-size:40px}
+  }
+  @media print{
+    body{background:#fff}
+    .wrap > *:not(#panel-bill){display:none !important}
+    .topbar,nav.tabs,footer{display:none !important}
+    #panel-bill .card:not(#bill-card){display:none !important}
+    #bill-card .row,#bill-card .status,#bill-card textarea{display:none !important}
+    #bill-card,.card,.bill{border:0;padding:0;box-shadow:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================ LOGIN ============================ -->
+<div class="screen active" id="screen-login">
+  <div class="login-card">
+    <div class="mark">G</div>
+    <h1>GrainScope</h1>
+    <p class="tag">Check the quality of your maize, right from your phone.</p>
+
+    <div class="field">
+      <label for="login-name">Your name</label>
+      <input type="text" id="login-name" placeholder="e.g. Ramesh Kumar" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="login-phone">Mobile number <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+      <input type="tel" id="login-phone" placeholder="10-digit number" inputmode="numeric" autocomplete="tel">
+    </div>
+
+    <button class="btn primary wide" id="btn-login" disabled>Continue</button>
+    <div class="login-note" id="login-note">
+      Your name stays on this phone. There is no password and no account —
+      this is a local profile, not a login to a server.
+    </div>
+  </div>
+</div>
+
+<!-- ============================ APP ============================ -->
+<div class="screen" id="screen-app">
+  <div class="topbar">
+    <div class="topbar-in">
+      <div class="logo">G</div>
+      <div>
+        <div class="brandname">GrainScope</div>
+        <div class="brandsub" id="hello">Hello</div>
+      </div>
+      <div class="spacer"></div>
+      <div class="chip" id="model-chip"><span class="dot"></span><span id="model-chip-text">No model</span></div>
+      <div class="avatar" id="avatar" title="">G</div>
+      <button class="iconbtn" id="btn-signout" title="Sign out" aria-label="Sign out">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" aria-selected="true"  data-panel="check">Check grain</button>
+      <button role="tab" aria-selected="false" data-panel="bill">Bill</button>
+      <button role="tab" aria-selected="false" data-panel="train">Train</button>
+      <button role="tab" aria-selected="false" data-panel="model">Model</button>
+    </nav>
+  </div>
+
+  <div class="wrap">
+    <main>
+      <div id="global-warning" class="banner err"></div>
+
+      <!-- ---------------- CHECK ---------------- -->
+      <section class="panel active" id="panel-check" role="tabpanel">
+        <div id="banner-check" class="banner info"></div>
+        <div class="grid2">
+          <div class="card">
+            <h2>Your grain sample</h2>
+            <p class="lead">Take a photo with your camera, or choose one you already have.</p>
+            <div class="drop" id="drop-photo" tabindex="0" role="button">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/></svg>
+              <div class="big">Tap here to take a photo</div>
+              <div class="small">or drop a photo or video onto this box</div>
+            </div>
+            <img id="preview" hidden alt="Your grain sample">
+            <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
+            <input type="file" id="file-photo" accept="image/*" hidden>
+            <input type="file" id="file-video" accept="video/*" hidden>
+            <div class="row stack">
+              <button class="btn primary" id="btn-camera">Take a photo</button>
+              <button class="btn" id="btn-photo">Choose a photo</button>
+            </div>
+            <div class="row stack">
+              <button class="btn ghost" id="btn-video">Choose a video</button>
+              <button class="btn ghost" id="btn-sample" disabled>Try a sample</button>
+            </div>
+            <div class="samples" id="sample-strip"></div>
+          </div>
+
+          <div class="card">
+            <h2>The result</h2>
+            <div id="result">
+              <div class="empty-state">No photo yet.<br>Take a photo of your maize to begin.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------------- BILL ---------------- -->
+      <section class="panel" id="panel-bill" role="tabpanel">
+        <div id="banner-bill" class="banner info"></div>
+        <div class="card">
+          <h2>What are you selling?</h2>
+          <p class="lead">Enter the quantity. The rate follows the grade GrainScope found.</p>
+          <div class="fields">
+            <div><label class="field" for="bill-name">Farmer name</label>
+              <input type="text" id="bill-name" placeholder="Your name"></div>
+            <div><label class="field" for="bill-qty">Quantity</label>
+              <input type="number" id="bill-qty" value="1" min="0" step="0.1"></div>
+            <div><label class="field" for="bill-unit">Unit</label>
+              <select id="bill-unit">
+                <option value="quintal">Quintal (100 kg)</option>
+                <option value="kg">Kilogram</option>
+              </select></div>
+            <div><label class="field" for="bill-rate">Rate (₹ per quintal)</label>
+              <input type="number" id="bill-rate" min="0" step="10"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Your rates</h2>
+          <p class="lead">Starting points are the maize MSP of ₹2,400 per quintal for 2025-26,
+            with lower grades discounted. Change them to your local mandi rate.</p>
+          <div class="rates">
+            <div><label class="field" for="rate-a">Grade A — good</label>
+              <input type="number" id="rate-a" min="0" step="10"></div>
+            <div><label class="field" for="rate-b">Grade B — average</label>
+              <input type="number" id="rate-b" min="0" step="10"></div>
+            <div><label class="field" for="rate-c">Grade C — poor</label>
+              <input type="number" id="rate-c" min="0" step="10"></div>
+          </div>
+        </div>
+
+        <div class="card" id="bill-card">
+          <div id="bill-out">
+            <div class="empty-state">Check a grain sample first, then the bill appears here.</div>
+          </div>
+          <div class="row stack">
+            <button class="btn accent" id="btn-bill-pdf" disabled>Download PDF bill</button>
+            <button class="btn" id="btn-bill-print" disabled>Print</button>
+            <button class="btn ghost" id="btn-bill-copy" disabled>Copy text</button>
+          </div>
+          <div class="status" id="status-bill"></div>
+          <textarea id="bill-text" hidden rows="5"
+            style="width:100%;margin-top:10px;font-size:12px;padding:10px;
+            border:1px solid var(--line);border-radius:10px;background:#fafcfb"></textarea>
+        </div>
+      </section>
+
+      <!-- ---------------- TRAIN ---------------- -->
+      <section class="panel" id="panel-train" role="tabpanel">
+        <div id="banner-train" class="banner err"></div>
+        <div class="card">
+          <h2>1 · Load the dataset</h2>
+          <p class="lead">Drop the folder of maize photos, or a <code>.zip</code> of it.
+            Filenames carry the label: <code>a1_32_12.jpg</code> →
+            <span class="pill">a1 = 30%</span><span class="pill">a2 = 25%</span>
+            <span class="pill">a3 = 20%</span><span class="pill">a4 = 15%</span>
+            <span class="pill">a5 = 10%</span></p>
+          <div class="drop" id="drop-data" tabindex="0" role="button">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <div class="big">Drop the <code>rgb</code> folder — or a <code>.zip</code> of it</div>
+            <div class="small">or click to choose a folder</div>
+          </div>
+          <input type="file" id="file-folder" webkitdirectory directory multiple hidden>
+          <input type="file" id="file-files" accept="image/*,.zip,application/zip" multiple hidden>
+          <div class="row stack">
+            <button class="btn" id="btn-pick-folder">Choose folder</button>
+            <button class="btn ghost" id="btn-pick-files">Choose files or a .zip</button>
+          </div>
+          <div class="status" id="status-load"></div>
+        </div>
+
+        <div class="card">
+          <h2>2 · Train the model</h2>
+          <p class="lead">Runs in this browser tab. Nothing is uploaded anywhere.</p>
+          <div class="row stack" style="margin-top:0">
+            <button class="btn primary" id="btn-train" disabled>Train model</button>
+            <button class="btn ghost" id="btn-clear-data">Clear loaded photos</button>
+          </div>
+          <div class="progress"><i id="bar"></i></div>
+          <div class="status" id="status-train"></div>
+          <div id="train-report"></div>
+        </div>
+      </section>
+
+      <!-- ---------------- MODEL ---------------- -->
+      <section class="panel" id="panel-model" role="tabpanel">
+        <div id="banner-model" class="banner info"></div>
+        <div class="card">
+          <h2>Active model</h2>
+          <div id="model-summary"><p class="lead">No model loaded yet.</p></div>
+        </div>
+        <div class="card">
+          <h2>Accuracy by defect level</h2>
+          <div id="model-table"><p class="lead">Train a model to see this table.</p></div>
+          <div class="note"><strong>MAE</strong> is the average miss in percentage points.
+            <strong>Bias</strong> is positive when the model over-estimates. These come from a
+            20% hold-out split; the shipped model is then refitted on every photo.</div>
+        </div>
+        <div class="card">
+          <h2>Keep your model</h2>
+          <p class="lead">The model is saved in this browser. Save a copy to move it to another
+            computer or to keep it before a demo.</p>
+          <div class="row stack" style="margin-top:0">
+            <button class="btn primary" id="btn-export" disabled>Save model file</button>
+            <button class="btn ghost" id="btn-import">Import model</button>
+            <button class="btn ghost" id="btn-reset">Reset everything</button>
+          </div>
+          <div class="row" id="row-json" hidden>
+            <button class="btn" id="btn-show-json">Show model as text</button>
+            <button class="btn" id="btn-copy-json">Copy to clipboard</button>
+          </div>
+          <textarea id="json-out" hidden rows="6"
+            style="width:100%;margin-top:10px;font-size:11px;padding:10px;
+            border:1px solid var(--line);border-radius:10px;background:#fafcfb"></textarea>
+          <input type="file" id="file-import" accept=".json,application/json" hidden>
+          <div class="status" id="status-model"></div>
+        </div>
+      </section>
+    </main>
+    <footer id="footer">GrainScope</footer>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+   GrainScope v4 — single-file browser app.
+   Feature extraction mirrors the OpenCV/NumPy pipeline; the Random Forest and
+   the PDF writer are implemented here so nothing needs a server or a library.
+   ========================================================================== */
+
+const VERSION = "4.0.0";
+const BUILD_DATE = "2026-12-14";
+const STAMP = `GrainScope v${VERSION} — built ${BUILD_DATE}`;
+
+const LABELS = { a1: 30, a2: 25, a3: 20, a4: 15, a5: 10 };
+const IMAGE_RE = /\.(jpe?g|png|bmp|tiff?|webp)$/i;
+const ZIP_RE = /\.zip$/i;
+const VIDEO_RE = /\.(mp4|webm|mov|m4v|ogv|avi|mkv)$/i;
+const MIME_BY_EXT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+  bmp: "image/bmp", tif: "image/tiff", tiff: "image/tiff", webp: "image/webp" };
+const PREFIX_RE = /^\s*([A-Za-z]+\d+)/;
+const PERCENT_RE = /(\d{1,3})[\s_-]*(?:pct|percent)/i;
+
+const MAX_DIM = 448, N_FEATURES = 143, VIDEO_FRAMES = 5;
+const STORAGE_KEY = "grainscope.model.v4";
+const RATES_KEY = "grainscope.rates.v1";
+const PROFILE_KEY = "grainscope.profile.v1";
+const DEFAULT_RATES = { a: 2400, b: 2160, c: 1920 };
+const CFG = { trees: 60, maxDepth: 14, minLeaf: 2, mtry: 8, nCuts: 16, maxTrain: 900, maxSamples: 8 };
+
+/* ------------------------------------------------------------------ helpers */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function showBanner(id, msg, kind) {
+  const el = $(id);
+  if (!el) return;
+  if (!msg) { el.className = "banner"; el.textContent = ""; return; }
+  el.className = "banner show " + (kind || "err");
+  el.innerHTML = msg;
+}
+
+const rupees = (v) => "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+/* -------------------------------------------------------- label extraction */
+function labelFor(stem) {
+  const m = PREFIX_RE.exec(stem);
+  if (m) {
+    const key = m[1].toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(LABELS, key)) return { label: LABELS[key] };
+  }
+  const p = PERCENT_RE.exec(stem);
+  if (p) { const v = Number(p[1]); if (v >= 0 && v <= 100) return { label: v }; }
+  return { label: null };
+}
+
+/* ------------------------------------------------------- image -> features */
+function hsvAt(r, g, b) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const v = max, s = max === 0 ? 0 : (255 * d) / max;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = 60 * ((g - b) / d);
+    else if (max === g) h = 120 + 60 * ((b - r) / d);
+    else h = 240 + 60 * ((r - g) / d);
+    if (h < 0) h += 360;
+  }
+  return [Math.round(h / 2), Math.round(s), Math.round(v)];
+}
+
+function histogramStats(hist, n) {
+  let sum = 0;
+  for (let v = 0; v < 256; v++) sum += v * hist[v];
+  const mean = n ? sum / n : 0;
+  let sq = 0;
+  for (let v = 0; v < 256; v++) if (hist[v]) sq += hist[v] * (v - mean) * (v - mean);
+  return { mean, std: n ? Math.sqrt(sq / n) : 0 };
+}
+
+function valueAtIndex(hist, i) {
+  let c = 0;
+  for (let v = 0; v < 256; v++) { c += hist[v]; if (c > i) return v; }
+  return 255;
+}
+
+function percentileFromHist(hist, n, q) {
+  if (!n) return 0;
+  const pos = ((n - 1) * q) / 100, lo = Math.floor(pos), hi = Math.ceil(pos);
+  const a = valueAtIndex(hist, lo);
+  if (lo === hi) return a;
+  return a + (valueAtIndex(hist, hi) - a) * (pos - lo);
+}
+
+function featuresFromImageData(data, width, height) {
+  const nPix = width * height;
+  const histH = new Uint32Array(256), histS = new Uint32Array(256), histV = new Uint32Array(256);
+  const bins = new Float64Array(128);
+  let kept = 0;
+
+  for (let p = 0; p < nPix; p++) {
+    const o = p * 4, r = data[o], g = data[o + 1], b = data[o + 2];
+    if (Math.round(0.299 * r + 0.587 * g + 0.114 * b) <= 20) continue;
+    const [h, s, v] = hsvAt(r, g, b);
+    histH[h]++; histS[s]++; histV[v]++;
+    bins[((Math.min(7, (h / 22.5) | 0)) * 4 + Math.min(3, (s / 64) | 0)) * 4 + Math.min(3, (v / 64) | 0)] += 1;
+    kept++;
+  }
+  if (kept < 50) {
+    histH.fill(0); histS.fill(0); histV.fill(0); bins.fill(0); kept = 0;
+    for (let p = 0; p < nPix; p++) {
+      const o = p * 4;
+      const [h, s, v] = hsvAt(data[o], data[o + 1], data[o + 2]);
+      histH[h]++; histS[s]++; histV[v]++;
+      bins[((Math.min(7, (h / 22.5) | 0)) * 4 + Math.min(3, (s / 64) | 0)) * 4 + Math.min(3, (v / 64) | 0)] += 1;
+      kept++;
+    }
+  }
+  const out = new Float32Array(N_FEATURES);
+  const chans = [histH, histS, histV];
+  let k = 0;
+  for (const ch of chans) out[k++] = histogramStats(ch, kept).mean;
+  for (const ch of chans) out[k++] = histogramStats(ch, kept).std;
+  for (const q of [25, 50, 75]) for (const ch of chans) out[k++] = percentileFromHist(ch, kept, q);
+  let norm = 0;
+  for (let i = 0; i < 128; i++) norm += bins[i] * bins[i];
+  norm = Math.sqrt(norm) || 1;
+  for (let i = 0; i < 128; i++) out[15 + i] = bins[i] / norm;
+  return out;
+}
+
+function loadImageElement(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("That file is not a readable image."));
+    img.src = src;
+  });
+}
+
+function drawToCanvas(el) {
+  let w = el.naturalWidth || el.videoWidth || el.width;
+  let h = el.naturalHeight || el.videoHeight || el.height;
+  if (!w || !h) throw new Error("That image has no pixels.");
+  const scale = Math.min(1, MAX_DIM / Math.max(w, h));
+  w = Math.max(1, Math.round(w * scale));
+  h = Math.max(1, Math.round(h * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(el, 0, 0, w, h);
+  return { ctx, w, h, canvas };
+}
+
+async function featuresFromSource(src) {
+  const img = await loadImageElement(src);
+  const { ctx, w, h, canvas } = drawToCanvas(img);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  return { feats: featuresFromImageData(data, w, h), canvas, w, h, img };
+}
+
+function qualityCheck(img) {
+  const { ctx, w, h } = drawToCanvas(img);
+  if (Math.min(w, h) < 40) return { ok: false, why: `The image is only ${w}×${h} pixels — too small to check.` };
+  const d = ctx.getImageData(0, 0, w, h).data, n = w * h;
+  let lit = 0, sum = 0, sumSq = 0;
+  for (let p = 0; p < n; p++) {
+    const o = p * 4;
+    const gray = 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2];
+    if (gray > 20) lit++;
+    sum += gray; sumSq += gray * gray;
+  }
+  const frac = lit / n, mean = sum / n;
+  const sd = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
+  if (frac < 0.02) return { ok: false, why: "No grain is visible — the photo is almost entirely dark. Use a well-lit photo of the sample." };
+  if (frac > 0.995 && sd < 8) return { ok: false, why: "The photo looks blank or washed out, so no grain detail is visible." };
+  return { ok: true, why: "" };
+}
+
+/* --------------------------------------------------------- random forest */
+function buildCuts(X, idx, F, nCuts) {
+  const cuts = new Array(F), m = idx.length;
+  for (let f = 0; f < F; f++) {
+    const vals = new Float32Array(m);
+    for (let k = 0; k < m; k++) vals[k] = X[idx[k] * F + f];
+    vals.sort();
+    const c = []; let prev = null;
+    for (let q = 1; q <= nCuts; q++) {
+      const pos = ((m - 1) * q) / (nCuts + 1);
+      const lo = Math.floor(pos), hi = Math.ceil(pos);
+      const v = vals[lo] + (vals[hi] - vals[lo]) * (pos - lo);
+      if (v !== prev) { c.push(v); prev = v; }
+    }
+    cuts[f] = c;
+  }
+  return cuts;
+}
+
+function buildTree(X, y, rootIdx, F, cuts, cfg, rng) {
+  const feat = [], thr = [], left = [], right = [], val = [];
+  function rec(idx, depth) {
+    const n = idx.length;
+    let sum = 0, sq = 0;
+    for (let k = 0; k < n; k++) { const i = idx[k]; sum += y[i]; sq += y[i] * y[i]; }
+    const mean = n ? sum / n : 0;
+    const id = feat.length;
+    feat.push(-1); thr.push(0); left.push(-1); right.push(-1); val.push(mean);
+    if (depth >= cfg.maxDepth || n < 2 * cfg.minLeaf) return id;
+    let bestSse = (sq - (sum * sum) / n) - 1e-9, bestF = -1, bestT = 0;
+    for (let k = 0; k < cfg.mtry; k++) {
+      const f = (rng() * F) | 0, cl = cuts[f];
+      for (let ci = 0; ci < cl.length; ci++) {
+        const t = cl[ci];
+        let cL = 0, sL = 0, qL = 0;
+        for (let j = 0; j < n; j++) {
+          const i = idx[j];
+          if (X[i * F + f] <= t) { cL++; sL += y[i]; qL += y[i] * y[i]; }
+        }
+        const cR = n - cL;
+        if (cL < cfg.minLeaf || cR < cfg.minLeaf) continue;
+        const sR = sum - sL, qR = sq - qL;
+        const sse = (qL - (sL * sL) / cL) + (qR - (sR * sR) / cR);
+        if (sse < bestSse) { bestSse = sse; bestF = f; bestT = t; }
+      }
+    }
+    if (bestF < 0) return id;
+    const L = [], R = [];
+    for (let j = 0; j < n; j++) { const i = idx[j]; (X[i * F + bestF] <= bestT ? L : R).push(i); }
+    if (!L.length || !R.length) return id;
+    feat[id] = bestF; thr[id] = bestT;
+    left[id] = rec(L, depth + 1);
+    right[id] = rec(R, depth + 1);
+    return id;
+  }
+  rec(rootIdx, 0);
+  return { feat, thr, left, right, val };
+}
+
+async function trainForest(X, y, F, n, cfg, onProgress) {
+  const rng = mulberry32(20261214);
+  const allIdx = Array.from({ length: n }, (_, i) => i);
+  const cuts = buildCuts(X, allIdx, F, cfg.nCuts);
+  const trees = [];
+  for (let t = 0; t < cfg.trees; t++) {
+    const boot = new Array(n);
+    for (let i = 0; i < n; i++) boot[i] = (rng() * n) | 0;
+    trees.push(buildTree(X, y, boot, F, cuts, cfg, rng));
+    if (t % 4 === 0 || t === cfg.trees - 1) {
+      if (onProgress) onProgress((t + 1) / cfg.trees);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  return trees;
+}
+
+function forestStats(trees, x, F) {
+  let sum = 0, sumSq = 0;
+  for (const t of trees) {
+    let n = 0;
+    while (t.feat[n] >= 0) n = x[t.feat[n]] <= t.thr[n] ? t.left[n] : t.right[n];
+    const v = t.val[n];
+    sum += v; sumSq += v * v;
+  }
+  const mean = sum / trees.length;
+  return { mean, sd: Math.sqrt(Math.max(0, sumSq / trees.length - mean * mean)) };
+}
+
+function predictWithTrees(trees, x, F) { return forestStats(trees, x, F).mean; }
+
+function evaluate(trees, X, y, idx, F) {
+  const pred = idx.map((i) => predictWithTrees(trees, X.subarray(i * F, i * F + F), F));
+  const act = idx.map((i) => y[i]);
+  let sae = 0, sse = 0;
+  const mean = act.reduce((a, b) => a + b, 0) / act.length;
+  let sst = 0;
+  for (let i = 0; i < act.length; i++) {
+    sae += Math.abs(act[i] - pred[i]);
+    sse += (act[i] - pred[i]) ** 2;
+    sst += (act[i] - mean) ** 2;
+  }
+  const r2 = sst > 0 ? 1 - sse / sst : null;
+  const classes = [...new Set(act)].sort((a, b) => a - b);
+  const rows = classes.map((c) => {
+    const sel = [];
+    for (let i = 0; i < act.length; i++) if (act[i] === c) sel.push(i);
+    const errs = sel.map((i) => Math.abs(act[i] - pred[i]));
+    const preds = sel.map((i) => pred[i]);
+    const biases = sel.map((i) => pred[i] - act[i]);
+    const avg = (a) => a.reduce((x, y2) => x + y2, 0) / a.length;
+    return { defect: c, count: sel.length, mae: round(avg(errs)),
+             maxErr: round(Math.max(...errs)), avgPred: round(avg(preds)), bias: round(avg(biases)) };
+  });
+  return { mae: round(sae / act.length), r2: r2 === null ? null : round(r2, 3), rows };
+}
+
+function percentile(sorted, q) {
+  if (!sorted.length) return 0;
+  const pos = ((sorted.length - 1) * q) / 100;
+  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+/* --------------------------------------------------------------- storage */
+let STORAGE = { ok: true, why: "", sandboxed: false };
+
+function probeStorage() {
+  try {
+    const k = "__gs_probe__";
+    localStorage.setItem(k, "1"); localStorage.removeItem(k);
+    return { ok: true, why: "", sandboxed: false };
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    return { ok: false, why: msg, sandboxed: /sandbox|same-origin/i.test(msg) };
+  }
+}
+
+function storageWarningHTML() {
+  if (STORAGE.sandboxed) {
+    return "<strong>This page is running inside a preview frame, which blocks saving and downloads.</strong><br>"
+      + "Everything still works in this tab, but nothing is remembered after you close it. "
+      + "<strong>To fix it:</strong> save <code>grainscope.html</code> to your computer and open it "
+      + "by double-clicking, or drag the file into a browser tab.";
+  }
+  return "<strong>This browser is blocking storage for this page.</strong><br>"
+    + "The app works in this tab but will not be remembered after you close it.";
+}
+
+function saveModel(model) {
+  if (!STORAGE.ok) return { ok: false, why: STORAGE.why };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(model)); return { ok: true }; }
+  catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    STORAGE = { ok: false, why: msg, sandboxed: /sandbox|same-origin/i.test(msg) };
+    return { ok: false, why: msg };
+  }
+}
+
+function loadStoredModel() {
+  try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : null; }
+  catch (e) { return null; }
+}
+
+function loadRates() {
+  try {
+    const raw = localStorage.getItem(RATES_KEY);
+    if (raw) { const r = JSON.parse(raw); if (r && r.a > 0) return r; }
+  } catch (e) { /* ignore */ }
+  return Object.assign({}, DEFAULT_RATES);
+}
+
+function saveRates(r) {
+  if (!STORAGE.ok) return;
+  try { localStorage.setItem(RATES_KEY, JSON.stringify(r)); } catch (e) { /* ignore */ }
+}
+
+function loadProfile() {
+  try { const raw = localStorage.getItem(PROFILE_KEY); return raw ? JSON.parse(raw) : null; }
+  catch (e) { return null; }
+}
+
+function saveProfile(p) {
+  if (!STORAGE.ok) return;
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ }
+}
+
+/* ------------------------------------------------------------ app state */
+const state = {
+  model: null, profile: null, pending: null,
+  dataset: [], skipped: 0, busy: false,
+  last: null, rates: loadRates(), billNo: 1,
+};
+
+function modelIsReady() { return !!(state.model && state.model.trees && state.model.trees.length); }
+
+function gradeOf(value) {
+  const th = (state.model && state.model.thresholds) || { low: 15, high: 25 };
+  if (value <= th.low) return { key: "A", cls: "low" };
+  if (value <= th.high) return { key: "B", cls: "mid" };
+  return { key: "C", cls: "high" };
+}
+
+const GRADE_WORDS = {
+  A: { word: "GOOD GRAIN", say: "Very few damaged grains. This should get you a good price." },
+  B: { word: "AVERAGE GRAIN", say: "Some grains are damaged. The price will be a little lower." },
+  C: { word: "POOR GRAIN", say: "Many grains are damaged. Expect a lower price for this lot." },
+};
+
+function confidenceText(sd) {
+  if (sd <= 2) return "High — the model agrees with itself";
+  if (sd <= 5) return "Medium — treat the figure as approximate";
+  return "Low — the photo may be unclear; try another";
+}
+
+/* ------------------------------------------------------------ downloading */
+function downloadBlob(blob, filename) {
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+    return true;
+  } catch (err) { return false; }
+}
+
+/* ------------------------------------------------------ number to words */
+function numToWordsIndian(n) {
+  n = Math.round(n);
+  if (n === 0) return "zero";
+  const ones = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+    "seventeen", "eighteen", "nineteen"];
+  const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+  const two = (x) => (x < 20 ? ones[x] : tens[Math.floor(x / 10)] + (x % 10 ? "-" + ones[x % 10] : ""));
+  const three = (x) => {
+    const h = Math.floor(x / 100), r = x % 100;
+    return (h ? ones[h] + " hundred" + (r ? " " : "") : "") + (r ? two(r) : "");
+  };
+  const parts = [];
+  const crore = Math.floor(n / 10000000); n %= 10000000;
+  const lakh = Math.floor(n / 100000); n %= 100000;
+  const thousand = Math.floor(n / 1000); n %= 1000;
+  if (crore) parts.push(three(crore) + " crore");
+  if (lakh) parts.push(three(lakh) + " lakh");
+  if (thousand) parts.push(three(thousand) + " thousand");
+  if (n) parts.push(three(n));
+  return parts.join(" ");
+}
+
+/* ================================ PDF ================================
+   A minimal PDF 1.4 writer. Helvetica is one of the base-14 fonts every
+   reader ships, so no font file has to be embedded.
+   ==================================================================== */
+function pdfSafe(s) {
+  return String(s)
+    .replace(/₹/g, "Rs. ")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[^\x20-\xFF]/g, "?");
+}
+
+function pdfEscape(s) {
+  return pdfSafe(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+}
+
+function assemblePdf(content, W, H) {
+  const objs = [];
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+  objs[3] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] `
+    + `/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`;
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objs[5] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+  objs[6] = `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
+
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  for (let i = 1; i <= 6; i++) {
+    offsets[i] = out.length;
+    out += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const xrefStart = out.length;
+  out += "xref\n0 7\n0000000000 65535 f \n";
+  for (let i = 1; i <= 6; i++) out += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+  out += `trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+  const bytes = new Uint8Array(out.length);
+  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+  return bytes;
+}
+
+function buildBillPdf() {
+  const W = 595.28, H = 841.89;
+  const M = 56;                      // page margin
+  const ops = [];
+  let y = M;
+
+  const text = (x, yy, size, str, bold, gray) => {
+    if (gray !== undefined) ops.push(`${gray} g`);
+    ops.push(`BT /${bold ? "F2" : "F1"} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${(H - yy).toFixed(2)} Tm `
+      + `(${pdfEscape(str)}) Tj ET`);
+    if (gray !== undefined) ops.push("0 g");
+  };
+  const rightText = (xRight, yy, size, str, bold, gray) => {
+    const w = pdfSafe(str).length * size * 0.5;
+    text(xRight - w, yy, size, str, bold, gray);
+  };
+  const line = (x1, y1, x2, y2, w) => {
+    ops.push(`${(w || 0.7).toFixed(2)} w ${x1.toFixed(2)} ${(H - y1).toFixed(2)} m `
+      + `${x2.toFixed(2)} ${(H - y2).toFixed(2)} l S`);
+  };
+  const rect = (x, yy, w, h, gray) => {
+    ops.push(`${gray} g ${x.toFixed(2)} ${(H - yy - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f 0 g`);
+  };
+
+  const g = state.last.grade, w = GRADE_WORDS[g];
+  const f = billFigures();
+  const name = $("bill-name").value.trim() || "Not given";
+  const dateStr = new Date().toLocaleDateString("en-IN");
+  const billNo = String(state.billNo).padStart(4, "0");
+
+  // header band — white type on the dark strip
+  rect(0, 0, W, 96, "0.06");
+  text(M, 42, 20, "MAIZE SALE BILL", true, 1);
+  text(M, 62, 9.5, "Generated by GrainScope — a photo-based grain check", false, 0.78);
+  rightText(W - M, 40, 9, `Bill no. ${billNo}`, false, 0.9);
+  rightText(W - M, 54, 9, `Date: ${dateStr}`, false, 0.9);
+
+  y = 128;
+  text(M, y, 11, "FARMER", true); y += 16;
+  text(M, y, 11, name); y += 26;
+
+  // table header
+  rect(M, y - 12, W - 2 * M, 24, "0.92");
+  text(M + 8, y + 3, 9, "ITEM", true);
+  text(M + 244, y + 3, 9, "GRADE", true);
+  rightText(M + 364, y + 3, 9, "QTY", true);
+  rightText(M + 424, y + 3, 9, "RATE", true);
+  rightText(W - M - 8, y + 3, 9, "AMOUNT", true);
+  y += 30;
+
+  text(M + 8, y, 10.5, "Maize");
+  text(M + 8, y + 13, 8.5, `${w.word.toLowerCase()} - ${state.last.value}% damaged grain`);
+  text(M + 244, y, 10.5, "Grade " + g);
+  rightText(M + 364, y, 10.5, f.quintals.toFixed(2) + " qtl");
+  rightText(M + 424, y, 10.5, f.rate.toLocaleString("en-IN"));
+  rightText(W - M - 8, y, 10.5, f.amount.toLocaleString("en-IN", { maximumFractionDigits: 2 }));
+
+  y += 32;
+  text(M + 8, y, 8, "All amounts in Indian Rupees (Rs.)");
+
+  y += 12;
+  line(M, y, W - M, y, 1.2);
+  y += 20;
+  text(M, y, 12, "TOTAL PAYABLE", true);
+  rightText(W - M, y, 12, f.amount.toLocaleString("en-IN", { maximumFractionDigits: 2 }), true);
+
+  y += 30;
+  text(M, y, 18, rupees(f.amount).replace("₹", "Rs. "), true);
+  y += 16;
+  text(M, y, 9.5, "Rupees " + numToWordsIndian(f.amount) + " only");
+
+  // footer note
+  const fy = H - 96;
+  line(M, fy, W - M, fy, 0.5);
+  text(M, fy + 16, 8, "Grade comes from a GrainScope photo estimate, not a certified laboratory test.");
+  text(M, fy + 28, 8, "Rates are the ones entered in the app, not an official support price.");
+  text(M, fy + 46, 8, `GrainScope v${VERSION} · generated ${new Date().toLocaleString("en-IN")}`);
+
+  return assemblePdf(ops.join("\n"), W, H);
+}
+
+/* ------------------------------------------------------------- zip reader */
+function mimeFor(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  return MIME_BY_EXT[ext] || "application/octet-stream";
+}
+
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("This browser cannot unzip files. Extract the folder and drop that instead.");
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function readZipFile(file, onProgress) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  const floor = Math.max(0, buf.length - 22 - 65535);
+  for (let i = buf.length - 22; i >= floor; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error(`"${file.name}" is not a valid .zip archive.`);
+
+  const total = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  for (let i = 0; i < total; i++) {
+    if (off + 46 > buf.length || dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const commentLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(off + 46, off + 46 + nameLen));
+    entries.push({ name, method, compSize, localOff });
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  const wanted = entries.filter((e) => !e.name.endsWith("/") && IMAGE_RE.test(e.name));
+  if (!wanted.length) throw new Error(`"${file.name}" contains no images. It should hold .jpg photos.`);
+
+  const out = [];
+  for (let i = 0; i < wanted.length; i++) {
+    const e = wanted[i], lo = e.localOff;
+    if (dv.getUint32(lo, true) !== 0x04034b50) continue;
+    const nameLen = dv.getUint16(lo + 26, true), extraLen = dv.getUint16(lo + 28, true);
+    const start = lo + 30 + nameLen + extraLen;
+    let bytes = buf.subarray(start, start + e.compSize);
+    if (e.method === 8) bytes = await inflateRaw(bytes);
+    else if (e.method !== 0) continue;
+    const base = e.name.split("/").pop();
+    const f = new File([bytes], base, { type: mimeFor(base) });
+    f._zipPath = e.name;
+    out.push(f);
+    if (onProgress && (i % 10 === 0 || i === wanted.length - 1)) {
+      onProgress(i + 1, wanted.length);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  return out;
+}
+
+async function expandAndAdd(files) {
+  const list = Array.from(files || []);
+  const zips = list.filter((f) => ZIP_RE.test(f.name));
+  const rest = list.filter((f) => !ZIP_RE.test(f.name));
+  if (!zips.length) { addFiles(rest); return; }
+  const collected = rest.slice(), errors = [];
+  for (const z of zips) {
+    try {
+      $("status-load").textContent = `Unzipping ${z.name}…`;
+      const entries = await readZipFile(z, (done, all) => {
+        $("status-load").textContent = `Unzipping ${z.name}… ${done} / ${all}`;
+      });
+      collected.push(...entries);
+    } catch (err) { errors.push(err.message); }
+  }
+  addFiles(collected);
+  if (errors.length) {
+    $("status-load").innerHTML = `<strong>Could not unzip.</strong><br>${errors.join("<br>")}`
+      + (collected.length ? "" : "<br>Extract the folder on your computer and drop the folder instead.");
+  }
+}
+
+function addFiles(files) {
+  const list = Array.from(files);
+  const imageFiles = list.filter((f) => IMAGE_RE.test(f.name));
+  const prefixes = new Set(), examples = [];
+  let added = 0, skipped = 0;
+  for (const f of imageFiles) {
+    const stem = f.name.replace(IMAGE_RE, "");
+    const m = PREFIX_RE.exec(stem);
+    if (m) prefixes.add(m[1].toLowerCase());
+    const { label } = labelFor(stem);
+    if (label === null) { skipped++; if (examples.length < 6) examples.push(f.name); continue; }
+    if (state.dataset.some((d) => d.key === (f._zipPath || f.name))) continue;
+    state.dataset.push({ file: f, name: f.name, label, key: f._zipPath || f.name });
+    added++;
+  }
+  state.skipped += skipped;
+  renderLoadStatus(list, imageFiles, added, skipped, prefixes, examples);
+  $("btn-train").disabled = state.dataset.length < 8;
+  if (state.dataset.length && state.dataset.length < 8) {
+    showBanner("banner-train", `Only ${state.dataset.length} labelled photos loaded — load at least 8 before training.`, "err");
+  } else showBanner("banner-train", "", "");
+}
+
+function renderLoadStatus(list, imageFiles, added, skipped, prefixes, examples) {
+  const el = $("status-load");
+  if (added > 0) {
+    const counts = {};
+    for (const d of state.dataset) counts[d.label] = (counts[d.label] || 0) + 1;
+    const dist = Object.keys(counts).sort((a, b) => a - b)
+      .map((k) => `<span class="pill">${k}% × ${counts[k]}</span>`).join(" ");
+    el.innerHTML = `Loaded <strong>${state.dataset.length}</strong> photos`
+      + (skipped ? ` · ${skipped} skipped (no label in the filename)` : "") + `<br>${dist}`;
+    return;
+  }
+  if (!list.length) { el.innerHTML = "<strong>Nothing was read.</strong><br>Drop the folder of photos, or use <b>Choose folder</b>."; return; }
+  if (!imageFiles.length) {
+    el.innerHTML = `<strong>Found ${list.length} file(s), but none were images.</strong><br>`
+      + "GrainScope reads .jpg, .jpeg, .png, .bmp, .tif and .webp.";
+    return;
+  }
+  const seen = [...prefixes].slice(0, 8);
+  const known = seen.filter((p) => Object.prototype.hasOwnProperty.call(LABELS, p));
+  el.innerHTML = `<strong>Found ${imageFiles.length} images, but none of the filenames carried a label GrainScope understands.</strong><br>`
+    + `Example filenames: ${examples.map((n) => `<code>${n}</code>`).join(", ")}<br>`
+    + (seen.length ? `Name prefixes seen: ${seen.map((p) => `<span class="pill neutral">${p}</span>`).join(" ")}` : "No name prefix found at all.")
+    + (known.length ? "" : "<br>None of those prefixes are in the label map.")
+    + `<br>Expected a name starting with ${Object.keys(LABELS).join(", ")} — for example <code>a1_30_12.jpg</code>.`;
+}
+
+async function filesFromDataTransfer(dt) {
+  const items = dt.items, out = [];
+  if (!items || !items.length || !items[0].webkitGetAsEntry) return Array.from(dt.files || []);
+  const entries = [];
+  for (const item of items) {
+    const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
+    if (entry) entries.push(entry);
+  }
+  if (!entries.length) return Array.from(dt.files || []);
+  async function walk(entry) {
+    if (entry.isFile) out.push(await new Promise((res, rej) => entry.file(res, rej)));
+    else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const readAll = () => new Promise((res, rej) => reader.readEntries(res, rej));
+      let batch;
+      do { batch = await readAll(); for (const e of batch) await walk(e); } while (batch.length);
+    }
+  }
+  for (const e of entries) await walk(e);
+  return out;
+}
+
+/* ---------------------------------------------------------- analyse image */
+function renderResult(html) { $("result").innerHTML = html; }
+
+function showPreview(src) {
+  const prev = $("preview"), drop = $("drop-photo");
+  if (!prev || !drop) return;
+  prev.src = src; prev.hidden = false;
+  drop.style.display = "none";
+}
+
+function renderVerdict(value, sd, name, kind) {
+  const g = gradeOf(value), w = GRADE_WORDS[g.key];
+  renderResult(`
+    <div class="verdict ${g.cls}">
+      <div class="num">${value}<span style="font-size:22px;font-weight:650"> %</span></div>
+      <div class="word">${w.word}</div>
+      <div class="say">${w.say}</div>
+    </div>
+    <dl class="meta">
+      <dt>Grade</dt><dd>${g.key}${kind === "video" ? " (video average)" : ""}</dd>
+      <dt>Damaged grain</dt><dd>${value} % of the sample</dd>
+      <dt>Sample</dt><dd>${name || "your photo"}</dd>
+      <dt>Model confidence</dt><dd>${confidenceText(sd)}</dd>
+    </dl>
+    <div class="row" style="margin-top:16px">
+      <button class="btn primary wide" id="btn-make-bill">Make a bill for this lot</button>
+    </div>
+    <div class="note">This is an estimate from a photograph. It is not a certified
+      grain-quality measurement.</div>`);
+  const mb = $("btn-make-bill");
+  if (mb) mb.addEventListener("click", () => { switchTab("bill"); renderBill(); });
+}
+
+async function analyseImageSource(src, name) {
+  if (!modelIsReady()) {
+    renderResult(`<div class="empty-state"><strong>No model yet</strong><br>
+      Open the <b>Train</b> tab, load your dataset and click <b>Train model</b>.
+      That only has to be done once.</div>`);
+    return;
+  }
+  renderResult('<div class="empty-state">Checking your sample…</div>');
+  let feats, canvas;
+  try {
+    const img = await loadImageElement(src);
+    const q = qualityCheck(img);
+    if (!q.ok) {
+      renderResult(`<div class="verdict high"><div class="word" style="margin-top:0">Cannot check this photo</div>
+        <div class="say">${q.why}</div></div>
+        <p class="lead" style="margin-bottom:0">No grade is given, because any number here would be meaningless.</p>`);
+      return;
+    }
+    const r = await featuresFromSource(src);
+    feats = r.feats; canvas = r.canvas;
+  } catch (err) {
+    renderResult(`<div class="verdict high"><div class="word" style="margin-top:0">Could not open that file</div>
+      <div class="say">${err.message}</div></div>`);
+    return;
+  }
+  const m = state.model;
+  const st = forestStats(m.trees, feats, m.nFeatures);
+  const value = round(clamp(st.mean, 0, 100));
+  state.last = { value, sd: round(st.sd), grade: gradeOf(value).key, name, kind: "photo" };
+  renderVerdict(value, st.sd, name, "photo");
+  const prev = $("preview");
+  if (prev && !prev.hidden) prev.src = canvas.toDataURL("image/jpeg", 0.9);
+  syncBill();
+}
+
+async function analyseVideoFile(file) {
+  if (!modelIsReady()) {
+    renderResult('<div class="empty-state"><strong>No model yet</strong><br>Open the <b>Train</b> tab and train first.</div>');
+    return;
+  }
+  renderResult('<div class="empty-state">Reading the video…</div>');
+  const url = URL.createObjectURL(file);
+  const v = document.createElement("video");
+  v.preload = "auto"; v.muted = true; v.playsInline = true; v.src = url;
+  try {
+    await new Promise((res, rej) => {
+      v.onloadeddata = () => res();
+      v.onerror = () => rej(new Error("This browser cannot play that video. Try an MP4 or WebM file."));
+      setTimeout(() => rej(new Error("The video took too long to load.")), 20000);
+    });
+    const dur = v.duration;
+    if (!isFinite(dur) || dur <= 0) throw new Error("Could not read the video length.");
+    const n = VIDEO_FRAMES, vals = [], sds = [];
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(Math.max(0.01, dur * ((i + 0.5) / n)), Math.max(0.01, dur - 0.05));
+      await new Promise((res) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; res(); } };
+        v.onseeked = finish; setTimeout(finish, 2500);
+        try { v.currentTime = t; } catch (e) { finish(); }
+      });
+      const { ctx, w, h } = drawToCanvas(v);
+      const feats = featuresFromImageData(ctx.getImageData(0, 0, w, h).data, w, h);
+      const st = forestStats(state.model.trees, feats, state.model.nFeatures);
+      vals.push(clamp(st.mean, 0, 100)); sds.push(st.sd);
+      renderResult(`<div class="empty-state">Checking video frame ${i + 1} of ${n}…</div>`);
+    }
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const spread = Math.max(...vals) - Math.min(...vals);
+    const value = round(avg), sd = Math.max(...sds);
+    state.last = { value, sd: round(sd), grade: gradeOf(value).key, name: file.name, kind: "video" };
+    renderVerdict(value, sd, file.name, "video");
+    const note = document.createElement("div");
+    note.className = "note";
+    note.textContent = `Frames checked: ${n}. Lowest ${round(Math.min(...vals))}%, highest ${round(Math.max(...vals))}%`
+      + (spread > 8 ? " — the frames disagree a lot, so hold the phone steady and keep the whole sample in view." : ".");
+    $("result").appendChild(note);
+    syncBill();
+  } catch (err) {
+    renderResult(`<div class="verdict high"><div class="word" style="margin-top:0">Could not read that video</div>
+      <div class="say">${err.message}</div></div>`);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* --------------------------------------------------------------- bill */
+function rateForGrade(g) {
+  const r = state.rates;
+  return g === "A" ? r.a : g === "B" ? r.b : r.c;
+}
+
+function billFigures() {
+  const qty = Math.max(0, Number($("bill-qty").value) || 0);
+  const unit = $("bill-unit").value;
+  const quintals = unit === "kg" ? qty / 100 : qty;
+  const rate = Math.max(0, Number($("bill-rate").value) || 0);
+  return { qty, unit, quintals, rate, amount: quintals * rate };
+}
+
+function syncBill() {
+  if (!state.last) { renderBill(); return; }
+  $("bill-rate").value = rateForGrade(state.last.grade);
+  renderBill();
+}
+
+function renderBill() {
+  const out = $("bill-out");
+  const btns = ["btn-bill-pdf", "btn-bill-print", "btn-bill-copy"];
+  if (!state.last) {
+    out.innerHTML = '<div class="empty-state">Check a grain sample first, then the bill appears here.</div>';
+    btns.forEach((b) => { $(b).disabled = true; });
+    return;
+  }
+  const g = state.last.grade, w = GRADE_WORDS[g], f = billFigures();
+  const name = $("bill-name").value.trim() || "Not given";
+  const dateStr = new Date().toLocaleDateString("en-IN");
+
+  out.innerHTML = `
+    <div class="bill">
+      <div class="bill-head">
+        <div>
+          <h4>Maize sale bill</h4>
+          <div class="who">Bill no. ${String(state.billNo).padStart(4, "0")} · ${dateStr}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="who">Farmer</div>
+          <div style="font-weight:700">${name}</div>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Item</th><th>Grade</th><th>Qty</th><th>Rate / qtl</th><th>Amount</th></tr></thead>
+        <tbody><tr>
+          <td>Maize — ${w.word.toLowerCase()}<br>
+            <span style="color:var(--muted);font-size:12px">${state.last.value}% damaged grain</span></td>
+          <td>${g}</td>
+          <td>${f.quintals.toFixed(2)} qtl</td>
+          <td>${rupees(f.rate)}</td>
+          <td>${rupees(f.amount)}</td>
+        </tr></tbody>
+        <tfoot><tr><td colspan="4">Total payable</td><td>${rupees(f.amount)}</td></tr></tfoot>
+      </table>
+      <div class="total">${rupees(f.amount)}</div>
+      <div class="words">Rupees ${numToWordsIndian(f.amount)} only</div>
+      <div class="note" style="border-top:0;padding-top:10px">Grade from a GrainScope photo
+        estimate (${state.last.value}% damaged grain). Rates are the ones entered on this page,
+        not an official price.</div>
+    </div>`;
+  btns.forEach((b) => { $(b).disabled = false; });
+}
+
+function billPlainText() {
+  const g = state.last.grade, f = billFigures();
+  const name = $("bill-name").value.trim() || "Not given";
+  return [
+    "MAIZE SALE BILL",
+    `Bill no. ${String(state.billNo).padStart(4, "0")}`,
+    `Date: ${new Date().toLocaleDateString("en-IN")}`,
+    `Farmer: ${name}`,
+    "",
+    `Item: Maize (Grade ${g}, ${state.last.value}% damaged grain)`,
+    `Quantity: ${f.quintals.toFixed(2)} quintal`,
+    `Rate: ${rupees(f.rate)} per quintal`,
+    `Amount: ${rupees(f.amount)}`,
+    `In words: Rupees ${numToWordsIndian(f.amount)} only`,
+    "",
+    "Grade from a GrainScope photo estimate. Rates as entered, not an official price.",
+  ].join("\n");
+}
+
+/* --------------------------------------------------------------- train */
+async function doTrain() {
+  if (state.busy) return;
+  const ds = state.dataset;
+  if (ds.length < 8) return;
+  state.busy = true;
+  const t0 = performance.now();
+  $("btn-train").disabled = true;
+  showBanner("banner-train", "", "");
+  $("train-report").innerHTML = "";
+  $("bar").style.width = "0%";
+  const setStatus = (t) => { $("status-train").textContent = t; };
+
+  try {
+    let pool = ds;
+    if (pool.length > CFG.maxTrain) {
+      const rng = mulberry32(99);
+      pool = pool.slice().sort(() => rng() - 0.5).slice(0, CFG.maxTrain);
+    }
+    const n = pool.length, F = N_FEATURES;
+    const X = new Float32Array(n * F), y = new Float32Array(n);
+
+    setStatus(`Reading ${n} photos…`);
+    for (let i = 0; i < n; i++) {
+      const src = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(new Error("read failed"));
+        r.readAsDataURL(pool[i].file);
+      });
+      const { feats } = await featuresFromSource(src);
+      X.set(feats, i * F);
+      y[i] = pool[i].label;
+      if (i % 5 === 0 || i === n - 1) {
+        $("bar").style.width = `${((i + 1) / n) * 45}%`;
+        setStatus(`Reading photos… ${i + 1} / ${n}`);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    const classes = [...new Set(Array.from(y))].sort((a, b) => a - b);
+    if (classes.length < 2) throw new Error("Only one defect level found. The model needs at least two.");
+
+    const rng = mulberry32(42);
+    const order = Array.from({ length: n }, (_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const nTest = Math.max(1, Math.round(n * 0.2));
+    const testIdx = order.slice(0, nTest), trainIdx = order.slice(nTest);
+
+    setStatus("Training on the hold-out split…");
+    const probeX = new Float32Array(trainIdx.length * F);
+    const probeY = new Float32Array(trainIdx.length);
+    trainIdx.forEach((src, k) => {
+      probeX.set(X.subarray(src * F, src * F + F), k * F);
+      probeY[k] = y[src];
+    });
+    const probeCfg = Object.assign({}, CFG, { trees: Math.min(30, CFG.trees) });
+    const probe = await trainForest(probeX, probeY, F, trainIdx.length, probeCfg, (p) => {
+      $("bar").style.width = `${45 + p * 25}%`;
+      setStatus(`Evaluating (${Math.round(p * 100)}%)…`);
+    });
+    const metrics = evaluate(probe, X, y, testIdx, F);
+
+    setStatus("Refitting on every photo…");
+    const trees = await trainForest(X, y, F, n, CFG, (p) => {
+      $("bar").style.width = `${70 + p * 28}%`;
+      setStatus(`Final training (${Math.round(p * 100)}%)…`);
+    });
+
+    const sortedY = Array.from(y).sort((a, b) => a - b);
+    const low = round(percentile(sortedY, 33.34)), high = round(percentile(sortedY, 66.67));
+
+    const samples = [];
+    const stride = Math.max(1, Math.floor(n / CFG.maxSamples));
+    for (let i = 0; i < n && samples.length < CFG.maxSamples; i += stride) {
+      const src = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(new Error("read failed"));
+        r.readAsDataURL(pool[i].file);
+      });
+      const img = await loadImageElement(src);
+      const { canvas } = drawToCanvas(img);
+      const box = 96, s = Math.min(box / canvas.width, box / canvas.height);
+      const tw = Math.max(1, Math.round(canvas.width * s)), th = Math.max(1, Math.round(canvas.height * s));
+      const small = document.createElement("canvas");
+      small.width = tw; small.height = th;
+      small.getContext("2d").drawImage(canvas, 0, 0, tw, th);
+      samples.push({ name: pool[i].name, label: pool[i].label, dataUrl: small.toDataURL("image/jpeg", 0.72) });
+    }
+
+    const model = {
+      version: VERSION, createdAt: new Date().toLocaleString(),
+      nImages: n, nTrain: trainIdx.length, nTest: testIdx.length, nFeatures: F,
+      classes, mae: metrics.mae, r2: metrics.r2, categoryRows: metrics.rows,
+      thresholds: { low, high }, trees, samples,
+    };
+    state.model = model;
+    const saved = saveModel(model);
+
+    $("bar").style.width = "100%";
+    setStatus(`Done — trained on ${n} photos in ${((performance.now() - t0) / 1000).toFixed(1)}s.`);
+    $("train-report").innerHTML = `
+      <div class="card" style="margin-top:16px;background:#fafcfb">
+        <h3>Hold-out accuracy</h3>
+        <dl class="meta">
+          <dt>Photos used</dt><dd>${n}</dd>
+          <dt>Hold-out MAE</dt><dd>${metrics.mae} %</dd>
+          <dt>Hold-out R²</dt><dd>${metrics.r2 === null ? "n/a" : metrics.r2}</dd>
+          <dt>Model storage</dt><dd>${saved.ok ? "saved in this browser" : "not saved — use Model → Show model as text"}</dd>
+        </dl>
+      </div>`;
+    if (!saved.ok) {
+      showBanner("banner-train", "Trained — the model works now, but this browser will not store it. "
+        + "Use <b>Model → Show model as text</b> to keep a copy, or open grainscope.html directly from your computer.", "err");
+    }
+    renderModelPanels();
+    $("btn-sample").disabled = false;
+    showBanner("banner-check", "", "");
+  } catch (err) {
+    console.error(err);
+    showBanner("banner-train", "Training failed: " + err.message, "err");
+    setStatus("");
+  } finally {
+    state.busy = false;
+    $("btn-train").disabled = state.dataset.length < 8;
+  }
+}
+
+/* ------------------------------------------------------------- render */
+function renderModelPanels() {
+  const m = state.model;
+  const chip = $("model-chip"), chipText = $("model-chip-text");
+  if (!m) {
+    chip.className = "chip";
+    chipText.textContent = "No model";
+    $("model-summary").innerHTML = '<p class="lead">No model loaded yet. Go to the <strong>Train</strong> tab.</p>';
+    $("model-table").innerHTML = '<p class="lead">Train a model to see this table.</p>';
+    $("btn-export").disabled = true;
+    $("btn-show-json").disabled = true;
+    $("btn-sample").disabled = true;
+    $("sample-strip").innerHTML = "";
+    return;
+  }
+  chip.className = "chip ready";
+  chipText.textContent = "Model ready";
+  $("model-summary").innerHTML = `
+    <dl class="meta">
+      <dt>Version</dt><dd>v${m.version || VERSION}</dd>
+      <dt>Trained</dt><dd>${m.createdAt || "—"}</dd>
+      <dt>Photos</dt><dd>${m.nImages} (${m.nTrain} train / ${m.nTest} hold-out)</dd>
+      <dt>Features</dt><dd>${m.nFeatures} per photo</dd>
+      <dt>Hold-out MAE</dt><dd>${m.mae} %</dd>
+      <dt>Hold-out R²</dt><dd>${m.r2 === null ? "n/a" : m.r2}</dd>
+      <dt>Trees</dt><dd>${m.trees.length}</dd>
+    </dl>`;
+  const rows = (m.categoryRows || []).map((r) => `
+    <tr><td>${r.defect}%</td><td>${r.count}</td><td>${r.mae}</td>
+    <td>${r.maxErr}</td><td>${r.avgPred}</td><td>${r.bias}</td></tr>`).join("");
+  $("model-table").innerHTML = `<table>
+      <thead><tr><th>Defect</th><th>Photos</th><th>MAE</th><th>Max error</th>
+      <th>Avg prediction</th><th>Bias</th></tr></thead><tbody>${rows}</tbody></table>`;
+  $("btn-export").disabled = false;
+  $("btn-show-json").disabled = false;
+  $("btn-sample").disabled = !(m.samples && m.samples.length);
+  renderSampleStrip();
+}
+
+function renderSampleStrip() {
+  const m = state.model, strip = $("sample-strip");
+  if (!m || !m.samples || !m.samples.length) { strip.innerHTML = ""; return; }
+  strip.innerHTML = m.samples.map((s, i) =>
+    `<button data-sample="${i}" title="${s.name}"><img src="${s.dataUrl}" alt="${s.name}"></button>`).join("");
+  strip.querySelectorAll("button[data-sample]").forEach((btn) => {
+    btn.addEventListener("click", () => useSample(Number(btn.dataset.sample)));
+  });
+}
+
+async function useSample(i) {
+  const m = state.model;
+  if (!m || !m.samples || !m.samples[i]) return;
+  const s = m.samples[i];
+  state.pending = { src: s.dataUrl, name: s.name, kind: "photo" };
+  showPreview(s.dataUrl);
+  await analyseImageSource(s.dataUrl, s.name);
+}
+
+/* ------------------------------------------------------------ screens */
+function switchTab(name) {
+  document.querySelectorAll("nav.tabs button[data-panel]").forEach((b) =>
+    b.setAttribute("aria-selected", b.dataset.panel === name ? "true" : "false"));
+  document.querySelectorAll(".panel").forEach((p) =>
+    p.classList.toggle("active", p.id === "panel-" + name));
+}
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+}
+
+function applyProfile(p) {
+  state.profile = p;
+  const first = (p.name || "").trim().split(/\s+/)[0] || "farmer";
+  $("hello").textContent = `Hello, ${first}`;
+  $("avatar").textContent = first.slice(0, 2).toUpperCase();
+  $("avatar").title = p.name;
+  $("bill-name").value = p.name || "";
+  renderBill();
+}
+
+function signIn(p) {
+  state.profile = p;
+  saveProfile(p);
+  applyProfile(p);
+  showScreen("screen-app");
+}
+
+/* --------------------------------------------------------- photo wiring */
+function wirePhoto() {
+  const drop = $("drop-photo");
+  drop.addEventListener("click", () => $("file-camera").click());
+  drop.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file-camera").click(); }
+  });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) takeFile(f);
+  });
+
+  $("btn-camera").addEventListener("click", () => $("file-camera").click());
+  $("btn-photo").addEventListener("click", () => $("file-photo").click());
+  $("btn-video").addEventListener("click", () => $("file-video").click());
+
+  ["file-camera", "file-photo"].forEach((id) => {
+    $(id).addEventListener("change", () => {
+      const f = $(id).files && $(id).files[0];
+      if (f) takeFile(f);
+    });
+  });
+  $("file-video").addEventListener("change", () => {
+    const f = $("file-video").files && $("file-video").files[0];
+    if (!f) return;
+    showBanner("banner-check", "", "");
+    state.pending = { name: f.name, kind: "video" };
+    analyseVideoFile(f);
+  });
+  $("btn-sample").addEventListener("click", () => {
+    if (!modelIsReady()) return;
+    const list = state.model.samples || [];
+    if (!list.length) return;
+    useSample(Math.floor(Math.random() * list.length));
+  });
+}
+
+function takeFile(file) {
+  if (VIDEO_RE.test(file.name) || /^video\//.test(file.type)) {
+    state.pending = { name: file.name, kind: "video" };
+    analyseVideoFile(file);
+    return;
+  }
+  if (!IMAGE_RE.test(file.name) && !/^image\//.test(file.type)) {
+    showBanner("banner-check", `"${file.name}" is not a photo or a video.`, "err");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    state.pending = { src: reader.result, name: file.name, kind: "photo" };
+    showBanner("banner-check", "", "");
+    showPreview(reader.result);
+    await analyseImageSource(reader.result, file.name);
+  };
+  reader.onerror = () => showBanner("banner-check", "Could not read that file.", "err");
+  reader.readAsDataURL(file);
+}
+
+/* -------------------------------------------------------- dataset wiring */
+function wireDataset() {
+  const drop = $("drop-data");
+  const folderInput = $("file-folder"), filesInput = $("file-files");
+
+  drop.addEventListener("click", () => folderInput.click());
+  drop.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); folderInput.click(); }
+  });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    $("status-load").textContent = "Reading…";
+    try {
+      const files = await filesFromDataTransfer(e.dataTransfer);
+      await expandAndAdd(files);
+    } catch (err) {
+      $("status-load").innerHTML = `<strong>Could not read what was dropped.</strong><br>${err.message}`;
+    }
+  });
+
+  $("btn-pick-folder").addEventListener("click", () => folderInput.click());
+  $("btn-pick-files").addEventListener("click", () => filesInput.click());
+  folderInput.addEventListener("change", () => expandAndAdd(folderInput.files || []));
+  filesInput.addEventListener("change", () => expandAndAdd(filesInput.files || []));
+  $("btn-clear-data").addEventListener("click", () => {
+    state.dataset = []; state.skipped = 0;
+    $("status-load").textContent = "No photos loaded yet.";
+    $("btn-train").disabled = true;
+    $("train-report").innerHTML = "";
+    $("bar").style.width = "0%";
+    showBanner("banner-train", "", "");
+  });
+}
+
+/* ---------------------------------------------------------- bill wiring */
+function wireBill() {
+  ["bill-qty", "bill-unit", "bill-rate", "bill-name"].forEach((id) => {
+    $(id).addEventListener("input", renderBill);
+    $(id).addEventListener("change", renderBill);
+  });
+  ["rate-a", "rate-b", "rate-c"].forEach((id) => {
+    $(id).addEventListener("input", () => {
+      state.rates = { a: Number($("rate-a").value) || 0, b: Number($("rate-b").value) || 0,
+                      c: Number($("rate-c").value) || 0 };
+      saveRates(state.rates);
+      if (state.last) $("bill-rate").value = rateForGrade(state.last.grade);
+      renderBill();
+    });
+  });
+
+  $("btn-bill-pdf").addEventListener("click", () => {
+    if (!state.last) return;
+    let bytes;
+    try { bytes = buildBillPdf(); }
+    catch (err) {
+      $("status-bill").textContent = "Could not build the PDF: " + err.message;
+      return;
+    }
+    const filename = `maize-bill-${String(state.billNo).padStart(4, "0")}.pdf`;
+    const ok = downloadBlob(new Blob([bytes], { type: "application/pdf" }), filename);
+
+    if (STORAGE.sandboxed) {
+      $("status-bill").textContent =
+        "This preview frame blocks downloads. Open grainscope.html directly from your computer and the PDF will save.";
+      $("bill-text").value = billPlainText();
+      $("bill-text").hidden = false;
+      return;
+    }
+    if (ok) {
+      $("status-bill").innerHTML =
+        `Saved <strong>${filename}</strong> (${Math.round(bytes.length / 1024)} KB). Check your Downloads folder.`;
+      showBanner("banner-bill", `PDF bill saved as <strong>${filename}</strong>.`, "ok");
+    } else {
+      $("status-bill").textContent = "Could not start the download. Use Copy text instead.";
+    }
+  });
+
+  $("btn-bill-print").addEventListener("click", () => {
+    if (!state.last) return;
+    try { window.print(); }
+    catch (err) { $("status-bill").textContent = "Printing is blocked here — use Download PDF instead."; }
+  });
+
+  $("btn-bill-copy").addEventListener("click", async () => {
+    if (!state.last) return;
+    const txt = billPlainText();
+    $("bill-text").value = txt;
+    $("bill-text").hidden = false;
+    try {
+      await navigator.clipboard.writeText(txt);
+      $("status-bill").textContent = "Bill text copied.";
+    } catch (err) {
+      $("bill-text").focus(); $("bill-text").select();
+      $("status-bill").textContent = "Clipboard blocked — the text is selected, press Ctrl+C.";
+    }
+  });
+}
+
+/* --------------------------------------------------------- model wiring */
+function wireModel() {
+  $("btn-export").addEventListener("click", () => {
+    if (!state.model) return;
+    const json = JSON.stringify(state.model);
+    const filename = "grainscope-model.json";
+    if (STORAGE.sandboxed) {
+      $("json-out").value = json;
+      $("json-out").hidden = false;
+      $("row-json").hidden = false;
+      $("json-out").focus(); $("json-out").select();
+      $("status-model").textContent = "Downloads are blocked in this preview frame. Your model is in the box below and is selected — press Ctrl+C to copy it.";
+      return;
+    }
+    const ok = downloadBlob(new Blob([json], { type: "application/json" }), filename);
+    if (ok) {
+      showBanner("banner-model", `Saved <strong>${filename}</strong>. Check your Downloads folder.`, "ok");
+      $("status-model").textContent = `Saved ${filename} (${Math.round(json.length / 1024)} KB).`;
+      $("row-json").hidden = false;
+    } else {
+      $("json-out").value = json;
+      $("json-out").hidden = false;
+      $("row-json").hidden = false;
+      $("json-out").focus(); $("json-out").select();
+      $("status-model").textContent = "Could not start a download. The model is in the box below — press Ctrl+C.";
+    }
+  });
+
+  $("btn-show-json").addEventListener("click", () => {
+    if (!state.model) return;
+    const ta = $("json-out");
+    ta.value = JSON.stringify(state.model);
+    ta.hidden = false;
+    $("row-json").hidden = false;
+    ta.focus(); ta.select();
+    $("status-model").textContent = "Model shown and selected — press Ctrl+C to copy it into a text file.";
+  });
+
+  $("btn-copy-json").addEventListener("click", async () => {
+    const ta = $("json-out");
+    if (!ta.value && state.model) ta.value = JSON.stringify(state.model);
+    if (!ta.value) return;
+    try {
+      await navigator.clipboard.writeText(ta.value);
+      $("status-model").textContent = "Copied to clipboard.";
+    } catch (err) {
+      ta.focus(); ta.select();
+      $("status-model").textContent = "Clipboard blocked — the text is selected, press Ctrl+C.";
+    }
+  });
+
+  $("btn-import").addEventListener("click", () => $("file-import").click());
+  $("file-import").addEventListener("change", () => {
+    const f = $("file-import").files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const m = JSON.parse(reader.result);
+        if (!m.trees || !m.trees.length || !m.nFeatures) throw new Error("That file is not a GrainScope model.");
+        state.model = m;
+        const saved = saveModel(m);
+        renderModelPanels();
+        $("status-model").textContent = saved.ok
+          ? `Imported ${m.nImages} photos, MAE ${m.mae}%.`
+          : "Imported, but this browser will not store it.";
+        showBanner("banner-check", "", "");
+      } catch (err) { $("status-model").textContent = "Import failed: " + err.message; }
+    };
+    reader.readAsText(f);
+  });
+
+  $("btn-reset").addEventListener("click", () => {
+    if (!confirm("Delete the trained model and all loaded photos from this browser?")) return;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    state.model = null; state.dataset = []; state.skipped = 0;
+    state.pending = null; state.last = null;
+    $("status-load").textContent = "No photos loaded yet.";
+    $("status-train").textContent = "";
+    $("status-model").textContent = "Reset complete.";
+    $("train-report").innerHTML = "";
+    $("bar").style.width = "0%";
+    $("btn-train").disabled = true;
+    renderResult('<div class="empty-state">No photo yet.<br>Take a photo of your maize to begin.</div>');
+    renderModelPanels();
+    renderBill();
+  });
+}
+
+/* ------------------------------------------------------------ login wiring */
+function wireLogin() {
+  const nameEl = $("login-name"), phoneEl = $("login-phone"), btn = $("btn-login");
+  const sync = () => { btn.disabled = nameEl.value.trim().length < 2; };
+  nameEl.addEventListener("input", sync);
+  nameEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !btn.disabled) btn.click(); });
+  phoneEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !btn.disabled) btn.click(); });
+
+  btn.addEventListener("click", () => {
+    const name = nameEl.value.trim();
+    if (name.length < 2) return;
+    signIn({ name, phone: phoneEl.value.trim(), at: new Date().toISOString() });
+  });
+
+  $("btn-signout").addEventListener("click", () => {
+    if (!confirm("Sign out? Your saved model stays on this device.")) return;
+    try { localStorage.removeItem(PROFILE_KEY); } catch (e) { /* ignore */ }
+    state.profile = null;
+    $("login-name").value = "";
+    $("login-phone").value = "";
+    btn.disabled = true;
+    showScreen("screen-login");
+    $("login-name").focus();
+  });
+}
+
+/* ------------------------------------------------------------------ boot */
+function boot() {
+  $("footer").textContent = STAMP;
+
+  STORAGE = probeStorage();
+  if (!STORAGE.ok) {
+    const w = $("global-warning");
+    w.className = "banner show err";
+    w.innerHTML = storageWarningHTML();
+  }
+
+  $("rate-a").value = state.rates.a;
+  $("rate-b").value = state.rates.b;
+  $("rate-c").value = state.rates.c;
+  $("status-load").textContent = "No photos loaded yet.";
+
+  wireLogin();
+  document.querySelectorAll("nav.tabs button[data-panel]").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.panel));
+  });
+  wirePhoto();
+  wireDataset();
+  wireBill();
+  wireModel();
+  $("btn-train").addEventListener("click", doTrain);
+
+  const stored = loadStoredModel();
+  if (stored && stored.trees && stored.trees.length) {
+    state.model = stored;
+    renderModelPanels();
+    showBanner("banner-check", `Model ready (${stored.nImages} photos). Take a photo, or tap <b>Try a sample</b>.`, "info");
+  } else {
+    renderModelPanels();
+    showBanner("banner-check", "No model yet. Open the <b>Train</b> tab, load your dataset and train once.", "info");
+  }
+  renderBill();
+
+  const profile = loadProfile();
+  if (profile && profile.name) {
+    applyProfile(profile);
+    showScreen("screen-app");
+  } else {
+    showScreen("screen-login");
+    $("login-name").focus();
+  }
+
+  window.__gs = {
+    featuresFromImageData, featuresFromSource, labelFor, trainForest, predictWithTrees,
+    forestStats, loadImageElement, drawToCanvas, analyseVideoFile, buildBillPdf,
+    billPlainText, numToWordsIndian, signIn, switchTab, CFG, state, STORAGE,
+  };
+}
+
+document.addEventListener("DOMContentLoaded", boot);
+</script>
+</body>
+</html>
